@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SJKC Year 4-6 English Challenge</title>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --bg: #f4f7f6;
+            --card: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            user-select: none;
+        }
+
+        .container {
+            background: var(--card);
+            width: 90%;
+            max-width: 500px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            padding: 20px;
+            text-align: center;
+            position: relative;
+        }
+
+        /* Header / Progress */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            color: #7f8c8d;
+            font-size: 0.9em;
+            margin-bottom: 10px;
+        }
+
+        /* Main Content Area */
+        .emoji-display {
+            font-size: 80px;
+            margin: 10px 0;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .mandarin-text {
+            font-size: 24px;
+            color: #555;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .english-word {
+            font-size: 32px;
+            color: var(--primary);
+            font-weight: 800;
+            letter-spacing: 2px;
+            margin: 10px 0;
+            min-height: 45px;
+        }
+
+        /* Buttons */
+        .btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 18px;
+            border-radius: 50px;
+            cursor: pointer;
+            margin: 10px 5px;
+            transition: transform 0.1s;
+            box-shadow: 0 4px 0 #357abd;
+        }
+
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+
+        .btn-audio {
+            background-color: #f1c40f;
+            box-shadow: 0 4px 0 #d4ac0d;
+        }
+
+        /* Spelling Game Area */
+        .letter-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 20px;
+            min-height: 60px;
+        }
+
+        .letter-slot {
+            width: 40px;
+            height: 40px;
+            border-bottom: 3px solid #ccc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .letter-btn {
+            background: white;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            width: 45px;
+            height: 45px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .letter-btn.used {
+            opacity: 0.3;
+            cursor: default;
+            pointer-events: none;
+        }
+
+        /* Modes */
+        .hidden { display: none; }
+        
+        #feedback {
+            font-size: 20px;
+            margin-top: 15px;
+            font-weight: bold;
+            height: 30px;
+        }
+        
+        .correct { color: var(--success); }
+        .wrong { color: var(--danger); }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <span id="progress-text">Word 1 of 100</span>
+        <button onclick="resetGame()" style="background:none; border:none; color:#999; cursor:pointer;">↻ Reset</button>
+    </div>
+
+    <!-- TEACH MODE -->
+    <div id="teach-screen">
+        <div class="emoji-display" id="teach-emoji">🏭</div>
+        <div class="english-word" id="teach-word">Pollution</div>
+        <div class="mandarin-text" id="teach-cn">污染</div>
+        
+        <div style="margin-top: 30px;">
+            <button class="btn btn-audio" onclick="speakCurrentWord()">🔊 Listen (Hear)</button>
+            <br>
+            <button class="btn" onclick="startTest()">Start Test →</button>
+        </div>
+        <p style="color:#888; font-size: 14px; margin-top:10px;">Memorize the spelling!</p>
+    </div>
+
+    <!-- TEST MODE -->
+    <div id="test-screen" class="hidden">
+        <div class="emoji-display" id="test-emoji">🏭</div>
+        <div class="mandarin-text" id="test-cn">污染</div>
+        
+        <!-- Answer Slots -->
+        <div id="answer-slots" class="letter-container"></div>
+        
+        <!-- Scrambled Letters -->
+        <div id="source-letters" class="letter-container"></div>
+
+        <div id="feedback"></div>
+
+        <div style="margin-top: 20px;">
+            <button class="btn btn-audio" onclick="speakCurrentWord()">🔊 Listen Again</button>
+            <button class="btn hidden" id="next-btn" onclick="nextWord()">Next Word ➡</button>
+            <button class="btn hidden" id="retry-btn" onclick="retryTest()">Retry ↺</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Data Source: 100 SJKC Hardest Words
+    const wordList = [
+        { en: "Pollution", cn: "污染", emo: "🏭" },
+        { en: "Extinct", cn: "绝种", emo: "🦕" },
+        { en: "Conservation", cn: "保护/保存", emo: "♻️" },
+        { en: "Disaster", cn: "灾难", emo: "🌪️" },
+        { en: "Drought", cn: "干旱", emo: "🌵" },
+        { en: "Eruption", cn: "火山爆发", emo: "🌋" },
+        { en: "Hurricane", cn: "飓风", emo: "🌀" },
+        { en: "Avalanche", cn: "雪崩", emo: "🏔️" },
+        { en: "Stalactite", cn: "钟乳石", emo: "🦇" },
+        { en: "Corals", cn: "珊瑚", emo: "🪸" },
+        { en: "Habitat", cn: "栖息地", emo: "🏡" },
+        { en: "Parasite", cn: "寄生虫", emo: "🦟" },
+        { en: "Predator", cn: "捕食者", emo: "🐅" },
+        { en: "Prey", cn: "猎物", emo: "🐁" },
+        { en: "Decompose", cn: "分解/腐烂", emo: "🍄" },
+        { en: "Miserable", cn: "痛苦的", emo: "😭" },
+        { en: "Furious", cn: "狂怒的", emo: "🤬" },
+        { en: "Exhausted", cn: "筋疲力尽", emo: "😫" },
+        { en: "Anxious", cn: "焦虑的", emo: "😰" },
+        { en: "Terrified", cn: "恐惧的", emo: "😱" },
+        { en: "Arrogant", cn: "傲慢的", emo: "😤" },
+        { en: "Greedy", cn: "贪婪的", emo: "🤑" },
+        { en: "Generous", cn: "慷慨的", emo: "🤲" },
+        { en: "Curious", cn: "好奇的", emo: "🧐" },
+        { en: "Suspicious", cn: "怀疑的", emo: "🤨" },
+        { en: "Confused", cn: "困惑的", emo: "😵" },
+        { en: "Relieved", cn: "如释重负", emo: "😌" },
+        { en: "Determination", cn: "决心", emo: "🏋️" },
+        { en: "Grateful", cn: "感激的", emo: "🙏" },
+        { en: "Remorseful", cn: "懊悔的", emo: "😔" },
+        { en: "Investigate", cn: "调查", emo: "🕵️" },
+        { en: "Evidence", cn: "证据", emo: "🔎" },
+        { en: "Burglar", cn: "窃贼", emo: "🦹" },
+        { en: "Victim", cn: "受害者", emo: "🤕" },
+        { en: "Witness", cn: "目击者", emo: "👀" },
+        { en: "Arrest", cn: "逮捕", emo: "👮" },
+        { en: "Weapon", cn: "武器", emo: "🔫" },
+        { en: "Hazardous", cn: "危险的", emo: "☣️" },
+        { en: "Flammable", cn: "易燃的", emo: "🔥" },
+        { en: "Prohibit", cn: "禁止", emo: "🚫" },
+        { en: "Jaywalk", cn: "乱穿马路", emo: "🚶" },
+        { en: "Vandalism", cn: "破坏公物", emo: "🧱" },
+        { en: "Emergency", cn: "紧急情况", emo: "🚨" },
+        { en: "Ambulance", cn: "救护车", emo: "🚑" },
+        { en: "Microscope", cn: "显微镜", emo: "🔬" },
+        { en: "Telescope", cn: "望远镜", emo: "🔭" },
+        { en: "Thermometer", cn: "温度计", emo: "🌡️" },
+        { en: "Compass", cn: "指南针", emo: "🧭" },
+        { en: "Magnet", cn: "磁铁", emo: "🧲" },
+        { en: "Experiment", cn: "实验", emo: "🧪" },
+        { en: "Laboratory", cn: "实验室", emo: "🥼" },
+        { en: "Astronaut", cn: "宇航员", emo: "👨‍🚀" },
+        { en: "Satellite", cn: "人造卫星", emo: "🛰️" },
+        { en: "Invention", cn: "发明", emo: "💡" },
+        { en: "Electricity", cn: "电力", emo: "⚡" },
+        { en: "Gravity", cn: "地心引力", emo: "🍎" },
+        { en: "Preservatives", cn: "防腐剂", emo: "🥫" },
+        { en: "Artificial", cn: "人造的", emo: "🤖" },
+        { en: "Infection", cn: "感染", emo: "🦠" },
+        { en: "Symptom", cn: "症状", emo: "🤒" },
+        { en: "Surgery", cn: "手术", emo: "😷" },
+        { en: "Medicine", cn: "药物", emo: "💊" },
+        { en: "Injection", cn: "注射", emo: "💉" },
+        { en: "Disable", cn: "残疾", emo: "♿" },
+        { en: "Amputee", cn: "截肢者", emo: "🦿" },
+        { en: "Skeleton", cn: "骨骼", emo: "💀" },
+        { en: "Digestion", cn: "消化", emo: "🌭" },
+        { en: "Hygiene", cn: "卫生", emo: "🧼" },
+        { en: "Nutritious", cn: "有营养的", emo: "🥗" },
+        { en: "Ancient", cn: "古代的", emo: "🏛️" },
+        { en: "Museum", cn: "博物馆", emo: "🖼️" },
+        { en: "Heritage", cn: "遗产", emo: "🕌" },
+        { en: "Tradition", cn: "传统", emo: "🎎" },
+        { en: "Ceremony", cn: "仪式", emo: "🕯️" },
+        { en: "Funeral", cn: "葬礼", emo: "⚰️" },
+        { en: "Monument", cn: "纪念碑", emo: "🗽" },
+        { en: "Dynasty", cn: "朝代", emo: "👑" },
+        { en: "Archeologist", cn: "考古学家", emo: "🦴" },
+        { en: "Architecture", cn: "建筑学", emo: "🏗️" },
+        { en: "Rescue", cn: "救援", emo: "🚁" },
+        { en: "Survive", cn: "幸存", emo: "🏝️" },
+        { en: "Celebrate", cn: "庆祝", emo: "🎉" },
+        { en: "Whisper", cn: "耳语", emo: "🤫" },
+        { en: "Explode", cn: "爆炸", emo: "💥" },
+        { en: "Participate", cn: "参与", emo: "🙋" },
+        { en: "Navigate", cn: "导航", emo: "🗺️" },
+        { en: "Marinate", cn: "腌制", emo: "🥣" },
+        { en: "Cultivate", cn: "耕作/培养", emo: "🌱" },
+        { en: "Manufacture", cn: "制造", emo: "⚙️" },
+        { en: "Mystery", cn: "谜", emo: "❓" },
+        { en: "Fantasy", cn: "幻想", emo: "🦄" },
+        { en: "Horror", cn: "恐怖", emo: "🧟" },
+        { en: "Adventure", cn: "冒险", emo: "🎒" },
+        { en: "Biography", cn: "传记", emo: "📖" },
+        { en: "Century", cn: "世纪", emo: "💯" },
+        { en: "Victory", cn: "胜利", emo: "🏆" },
+        { en: "Defeat", cn: "失败", emo: "🏳️" },
+        { en: "Fortune", cn: "运气/财富", emo: "🔮" },
+        { en: "Identify", cn: "识别", emo: "🆔" }
+    ];
+
+    let currentIndex = 0;
+    let currentInput = [];
+    let voices = [];
+
+    // Initialize Voice
+    window.speechSynthesis.onvoiceschanged = () => {
+        voices = window.speechSynthesis.getVoices();
+    };
+
+    function speakCurrentWord() {
+        const text = wordList[currentIndex].en;
+        const utterance = new SpeechSynthesisUtterance(text);
+        
+        // Attempt to find Google UK Female or any GB English voice
+        // Browsers handle voices differently. This prioritizes UK English.
+        const ukVoice = voices.find(voice => 
+            (voice.name.includes("Google") && voice.name.includes("UK") && voice.name.includes("Female")) || 
+            (voice.lang === 'en-GB' && voice.name.includes("Female")) ||
+            (voice.lang === 'en-GB')
+        );
+
+        if (ukVoice) {
+            utterance.voice = ukVoice;
+        }
+        
+        utterance.rate = 0.9; // Slightly slower for teaching
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function initGame() {
+        currentIndex = 0;
+        loadTeachScreen();
+    }
+
+    function loadTeachScreen() {
+        const word = wordList[currentIndex];
+        document.getElementById('teach-screen').classList.remove('hidden');
+        document.getElementById('test-screen').classList.add('hidden');
+        
+        document.getElementById('teach-emoji').textContent = word.emo;
+        document.getElementById('teach-word').textContent = word.en;
+        document.getElementById('teach-cn').textContent = word.cn;
+        document.getElementById('progress-text').textContent = `Word ${currentIndex + 1} of ${wordList.length}`;
+        
+        // Auto pronounce after a short delay
+        setTimeout(() => speakCurrentWord(), 500);
+    }
+
+    function startTest() {
+        const word = wordList[currentIndex];
+        document.getElementById('teach-screen').classList.add('hidden');
+        document.getElementById('test-screen').classList.remove('hidden');
+        
+        document.getElementById('test-emoji').textContent = word.emo;
+        document.getElementById('test-cn').textContent = word.cn;
+        document.getElementById('feedback').textContent = "";
+        document.getElementById('next-btn').classList.add('hidden');
+        document.getElementById('retry-btn').classList.add('hidden');
+
+        // Pronounce it once when test starts
+        speakCurrentWord();
+
+        setupSpellingBoard(word.en);
+    }
+
+    function setupSpellingBoard(targetWord) {
+        currentInput = [];
+        const cleanWord = targetWord.replace(/\s/g, ''); // remove spaces if any
+        
+        // Render slots
+        const slotsDiv = document.getElementById('answer-slots');
+        slotsDiv.innerHTML = '';
+        for (let i = 0; i < cleanWord.length; i++) {
+            const slot = document.createElement('div');
+            slot.className = 'letter-slot';
+            slot.id = `slot-${i}`;
+            slotsDiv.appendChild(slot);
+        }
+
+        // Render scrambled buttons
+        const sourceDiv = document.getElementById('source-letters');
+        sourceDiv.innerHTML = '';
+        
+        // Create array of letter objects with IDs to handle duplicate letters
+        let letters = cleanWord.split('').map((char, index) => ({ char: char.toUpperCase(), id: index }));
+        
+        // Shuffle
+        letters.sort(() => Math.random() - 0.5);
+
+        letters.forEach(letterObj => {
+            const btn = document.createElement('button');
+            btn.className = 'letter-btn';
+            btn.textContent = letterObj.char;
+            btn.onclick = () => selectLetter(letterObj, btn);
+            sourceDiv.appendChild(btn);
+        });
+    }
+
+    function selectLetter(letterObj, btnElement) {
+        const targetWord = wordList[currentIndex].en.replace(/\s/g, '');
+        
+        if (currentInput.length < targetWord.length) {
+            // Add to slot
+            const slotIndex = currentInput.length;
+            document.getElementById(`slot-${slotIndex}`).textContent = letterObj.char;
+            
+            currentInput.push(letterObj.char);
+            
+            // Disable button
+            btnElement.classList.add('used');
+            
+            // Check if full
+            if (currentInput.length === targetWord.length) {
+                checkResult();
+            }
+        }
+    }
+
+    function checkResult() {
+        const targetWord = wordList[currentIndex].en.toUpperCase().replace(/\s/g, '');
+        const userWord = currentInput.join('');
+        const feedback = document.getElementById('feedback');
+
+        if (userWord === targetWord) {
+            feedback.textContent = "Correct! 🎉";
+            feedback.className = "correct";
+            document.getElementById('next-btn').classList.remove('hidden');
+            // Play a success Ding (optional, browser constraints apply)
+        } else {
+            feedback.textContent = "Try again! ❌";
+            feedback.className = "wrong";
+            document.getElementById('retry-btn').classList.remove('hidden');
+        }
+    }
+
+    function retryTest() {
+        // Reset the current test view
+        currentInput = [];
+        document.getElementById('feedback').textContent = "";
+        document.getElementById('retry-btn').classList.add('hidden');
+        
+        // Clear slots
+        const slots = document.getElementsByClassName('letter-slot');
+        Array.from(slots).forEach(slot => slot.textContent = '');
+        
+        // Re-enable buttons
+        const buttons = document.getElementsByClassName('letter-btn');
+        Array.from(buttons).forEach(btn => btn.classList.remove('used'));
+        
+        speakCurrentWord();
+    }
+
+    function nextWord() {
+        if (currentIndex < wordList.length - 1) {
+            currentIndex++;
+            loadTeachScreen();
+        } else {
+            alert("Congratulations! You finished all 100 words!");
+            currentIndex = 0;
+            loadTeachScreen();
+        }
+    }
+
+    function resetGame() {
+        if(confirm("Restart from word 1?")) {
+            initGame();
+        }
+    }
+
+    // Start
+    initGame();
+
+</script>
+</body>
+</html>
